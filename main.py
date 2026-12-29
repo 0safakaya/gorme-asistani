@@ -327,6 +327,7 @@ def main():
     # Panelden (MQTT) değiştirilebilen ayarlar
     ayarlar = {"mod": "normal", "esik": DANGER_DISTANCE_M}
     iot = IoT(ayarlar)
+    iot.kamera(True)            # önceki çalışmadan kalan "kesildi" bilgisini sıfırla
     kamera_kayip = False
     fps = 0.0
     son_kare_zamani = time.time()

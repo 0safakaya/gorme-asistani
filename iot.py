@@ -47,6 +47,7 @@ class IoT:
         self.lock = threading.Lock()
         self.durum = {}                  # ana programın son durumu
         self.bagli = False
+        self._kamera_son = None       # son kamera durumu: MQTT yeniden bağlanınca tekrar yayınlanır
         self.client = None
         self._timer = None
         self._durdu = False
@@ -73,6 +74,8 @@ class IoT:
         client.publish(T_DURUM, "online", qos=1, retain=True)
         client.subscribe([(T_CMD_MOD, 1), (T_CMD_ESIK, 1), (T_CMD_CALISMA, 1)])
         self._ayarlari_yayinla()
+        if self._kamera_son is not None:   # kopukken değişen kamera durumu kaybolmasın
+            client.publish(T_KAMERA, self._kamera_son, qos=1, retain=True)
 
     def _koptu(self, client, userdata, *args):
         if self.bagli:
@@ -142,8 +145,9 @@ class IoT:
             self.client.publish("gorme/yz/kare", jpeg_bytes, qos=0)
 
     def kamera(self, bagli):
+        self._kamera_son = "bagli" if bagli else "kesildi"
         if self.client and self.bagli:
-            self.client.publish(T_KAMERA, "bagli" if bagli else "kesildi", qos=1, retain=True)
+            self.client.publish(T_KAMERA, self._kamera_son, qos=1, retain=True)
 
     def kapat(self):
         self._durdu = True
