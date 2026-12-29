@@ -1,0 +1,1 @@
+Model eğitimi: merdiven ve çukur/kapı/kaldırım modelleri Roboflow Universe veri setleriyle Google Colab'da eğitildi (YOLOv8n tabanlı). API anahtarı defterlerde yoktur, çalıştırırken getpass ile girilir.
