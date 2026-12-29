@@ -1,0 +1,7 @@
+ultralytics
+opencv-python
+pyttsx3
+edge-tts
+pygame
+paho-mqtt
+flask

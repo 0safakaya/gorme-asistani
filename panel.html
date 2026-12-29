@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Görme Asistanı · İzleme Paneli</title>
+<style>
+  :root { --bg:#f4f6f8; --kart:#fff; --yazi:#1f2933; --soluk:#616e7c; --cizgi:#d9e0e7; --ince:#eef1f4; --izgara:#e4e9ee;
+          --iyi-bg:#e3f4ec; --kotu-bg:#fbe7e5; --dugme:#fff;
+          --mavi:#1f5fa8; --yesil:#1e8e5a; --kirmizi:#c0392b; --turuncu:#c77d12; }
+  body.koyu { --bg:#0f1318; --kart:#181e25; --yazi:#e6ebf0; --soluk:#94a1ae; --cizgi:#2a333d; --ince:#222a33; --izgara:#26303a;
+              --mavi:#4d8fe0; --yesil:#3ccf8e; --kirmizi:#ff6b5e; --turuncu:#f0a63a;
+              --iyi-bg:#123326; --kotu-bg:#3a1a17; --dugme:#1f262e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--yazi); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 24px;
+           background:var(--kart); border-bottom:1px solid var(--cizgi); }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  .saat { color:var(--soluk); font-size:13px; }
+  main { padding:18px 24px; display:grid; gap:16px; grid-template-columns:repeat(12, 1fr); }
+  .kart { background:var(--kart); border:1px solid var(--cizgi); border-radius:10px; padding:14px 16px; }
+  .kart h2 { font-size:13px; text-transform:none; color:var(--soluk); margin:0 0 10px; font-weight:600; }
+  .s3 { grid-column:span 3; } .s4 { grid-column:span 4; } .s6 { grid-column:span 6; } .s8 { grid-column:span 8; } .s12 { grid-column:span 12; }
+  @media (max-width:1000px) { .s3,.s4,.s6,.s8 { grid-column:span 12; } }
+  .deger { font-size:28px; font-weight:600; }
+  .birim { font-size:14px; color:var(--soluk); font-weight:400; }
+  .alt { font-size:12px; color:var(--soluk); margin-top:4px; }
+  .rozet { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:20px; font-size:13px; font-weight:600; }
+  .rozet::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .iyi { color:var(--yesil); background:var(--iyi-bg); } .kotu { color:var(--kirmizi); background:var(--kotu-bg); } .belirsiz { color:var(--soluk); background:var(--ince); }
+  .satirlar div { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--ince); font-size:14px; }
+  .satirlar div:last-child { border-bottom:none; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--soluk); font-weight:600; font-size:12px; padding:6px 4px; border-bottom:1px solid var(--cizgi); }
+  td { padding:7px 4px; border-bottom:1px solid var(--ince); }
+  tr.tehlike td { color:var(--kirmizi); font-weight:600; }
+  .uyari { padding:7px 0; border-bottom:1px solid var(--ince); font-size:14px; display:flex; gap:10px; }
+  .uyari time { color:var(--soluk); font-variant-numeric:tabular-nums; min-width:64px; }
+  .uyari.tehlike span { color:var(--kirmizi); font-weight:600; }
+  canvas { width:100%; height:150px; display:block; }
+  .kontrol { display:flex; flex-wrap:wrap; gap:18px; align-items:center; }
+  .grup { display:flex; gap:6px; align-items:center; font-size:14px; }
+  button { font:inherit; font-size:14px; padding:7px 14px; border-radius:8px; border:1px solid var(--cizgi);
+           background:var(--dugme); color:var(--yazi); cursor:pointer; }
+  button.secili { background:var(--mavi); border-color:var(--mavi); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .bos { color:var(--soluk); font-size:14px; padding:6px 0; }
+</style>
+</head>
+<body class="koyu">
+<header>
+  <h1>Görme Asistanı · İzleme Paneli</h1>
+  <div class="saat"><button id="tema" style="padding:4px 12px; font-size:13px; margin-right:10px">Açık tema</button><span id="broker" class="rozet belirsiz">MQTT</span>&nbsp; <span id="saat"></span></div>
+</header>
+<main>
+  <section class="kart s3"><h2>Raspberry Pi</h2><span id="pi" class="rozet belirsiz">bilinmiyor</span>
+    <div class="alt" id="pi_alt">&nbsp;</div></section>
+  <section class="kart s3"><h2>Kamera yayını</h2><span id="kamera" class="rozet belirsiz">bilinmiyor</span>
+    <div class="alt">Pi → laptop görüntü akışı</div></section>
+  <section class="kart s3"><h2>İşlemci sıcaklığı (Pi)</h2><div class="deger" id="cpu">–<span class="birim"> °C</span></div>
+    <div class="alt" id="rssi">Wi-Fi sinyali: –</div></section>
+  <section class="kart s3"><h2>Yapay zekâ işleme hızı</h2><div class="deger" id="fps">–<span class="birim"> kare/sn</span></div>
+    <div class="alt" id="ms">Kare başına işlem: –</div></section>
+
+  <section class="kart s6"><h2>Kameranın gördüğü <span id="kare_yas" style="font-weight:400"></span></h2>
+    <img id="kare" alt="Kamera görüntüsü" style="width:100%; border-radius:6px; background:var(--ince); min-height:120px; display:block; image-rendering:auto">
+    <div class="alt">Kırmızı kutu: tehlike · yeşil kutu: diğer nesneler · 2 sn'de bir yenilenir</div></section>
+  <section class="kart s6"><h2>Şu an görülen nesneler</h2>
+    <table><thead><tr><th>Nesne</th><th>Yön</th><th>Mesafe</th><th>Durum</th></tr></thead><tbody id="nesneler"></tbody></table>
+    <div id="nesne_yok" class="bos">Nesne yok.</div></section>
+  <section class="kart s12"><h2>Son uyarılar (söylenenler)</h2><div id="uyarilar"><div class="bos">Henüz uyarı yok.</div></div></section>
+
+  <section class="kart s4"><h2>En yakın nesne (m) · son 5 dk</h2><canvas id="g_mesafe"></canvas></section>
+  <section class="kart s4"><h2>İşleme hızı (kare/sn) · son 5 dk</h2><canvas id="g_fps"></canvas></section>
+  <section class="kart s4"><h2>Pi işlemci sıcaklığı (°C) · son 5 dk</h2><canvas id="g_cpu"></canvas></section>
+
+  <section class="kart s12"><h2>Komutlar</h2>
+    <div class="kontrol">
+      <div class="grup">Yapay zekâ nerede çalışsın:
+        <button data-tur="calisma" data-deger="laptop">Laptop modu</button>
+        <button data-tur="calisma" data-deger="pi">Gömülü mod (Pi)</button></div>
+      <div class="grup">Uyarı modu:
+        <button data-tur="mod" data-deger="normal">Normal</button>
+        <button data-tur="mod" data-deger="sadece_tehlike">Yalnız tehlike</button></div>
+      <div class="grup">Tehlike mesafesi:
+        <button data-tur="esik" data-deger="1.5">1,5 m</button>
+        <button data-tur="esik" data-deger="2.0">2,0 m</button>
+        <button data-tur="esik" data-deger="2.5">2,5 m</button></div>
+      <div class="grup"><button data-tur="led" data-deger="test">Pi LED testi</button></div>
+    </div>
+    <div class="alt" id="komut_bilgi">Komutlar MQTT ile laptop programına ve Pi'ye gider.</div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const sayi = (v, b = 1) => (v === null || v === undefined) ? "–" : Number(v).toFixed(b).replace(".", ",");
+function rozet(el, iyi, metin) { el.className = "rozet " + (iyi === null ? "belirsiz" : iyi ? "iyi" : "kotu"); el.textContent = metin; }
+function saatYaz(t) { return new Date(t * 1000).toLocaleTimeString("tr-TR"); }
+
+function grafik(canvas, noktalar, renk, sabitMin) {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const c = canvas.getContext("2d"); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
+  const p = { l: 34, r: 8, t: 8, b: 20 };
+  const simdi = Date.now() / 1000, bas = simdi - 300;
+  const gecerli = noktalar.filter(n => n[1] !== null && n[0] >= bas);
+  const cs = getComputedStyle(document.body);
+  c.font = "11px Segoe UI, sans-serif"; c.fillStyle = cs.getPropertyValue("--soluk"); c.strokeStyle = cs.getPropertyValue("--izgara"); c.lineWidth = 1;
+  if (!gecerli.length) { c.fillText("Veri yok", W / 2 - 22, H / 2); return; }
+  let min = Math.min(...gecerli.map(n => n[1])), max = Math.max(...gecerli.map(n => n[1]));
+  if (sabitMin !== undefined) min = Math.min(min, sabitMin);
+  if (max - min < 1) { if (sabitMin !== undefined) { max = min + 1; } else { max += 0.5; min -= 0.5; } }
+  const x = t => p.l + (t - bas) / 300 * (W - p.l - p.r), y = v => H - p.b - (v - min) / (max - min) * (H - p.t - p.b);
+  for (let i = 0; i <= 3; i++) {
+    const v = min + (max - min) * i / 3, yy = y(v);
+    c.beginPath(); c.moveTo(p.l, yy); c.lineTo(W - p.r, yy); c.stroke();
+    c.fillText(v.toFixed(1).replace(".", ","), 2, yy + 4);
+  }
+  c.fillText("-5 dk", p.l, H - 4); c.fillText("şimdi", W - p.r - 30, H - 4);
+  c.strokeStyle = renk; c.lineWidth = 2; c.beginPath();
+  let onceki = null;
+  for (const n of gecerli) {
+    const xx = x(n[0]), yy = y(n[1]);
+    if (onceki === null || n[0] - onceki > 3) c.moveTo(xx, yy); else c.lineTo(xx, yy);
+    onceki = n[0];
+  }
+  c.stroke();
+}
+
+let son = null, sonKare = 0;
+async function yenile() {
+  try {
+    const d = await (await fetch("/api/durum")).json(); son = d;
+    $("saat").textContent = saatYaz(d.simdi);
+    rozet($("broker"), d.broker, d.broker ? "MQTT bağlı" : "MQTT yok");
+    rozet($("pi"), d.pi === "online" ? true : d.pi === "offline" ? false : null,
+          d.pi === "online" ? "çevrimiçi" : d.pi === "offline" ? "çevrimdışı" : "bilinmiyor");
+    const t = d.telemetri || {};
+    $("pi_alt").textContent = t.calisma_suresi_sn ? "Açık kalma: " + Math.floor(t.calisma_suresi_sn / 60) + " dk" : " ";
+    const yayin = d.kamera === "bagli" ? true : d.kamera === "kesildi" ? false : (t.kamera_yayini === undefined ? null : t.kamera_yayini);
+    rozet($("kamera"), yayin, yayin === null ? "bilinmiyor" : yayin ? "çalışıyor" : "kesildi");
+    $("cpu").innerHTML = sayi(t.cpu_sicaklik_c) + '<span class="birim"> °C</span>';
+    $("rssi").textContent = "Wi-Fi sinyali: " + (t.wifi_rssi_dbm == null ? "–" : t.wifi_rssi_dbm + " dBm");
+    const v = d.laptop === "online" ? (d.veri || {}) : {};
+    $("fps").innerHTML = sayi(v.fps) + '<span class="birim"> kare/sn</span>';
+    $("ms").textContent = (d.laptop !== "online") ? "Yapay zekâ programı kapalı" :
+                          (v.cihaz || "") + " · kare başına " + (v.islem_ms == null ? "–" : v.islem_ms + " ms");
+    const ns = v.nesneler || [];
+    $("nesneler").innerHTML = ns.map(n => `<tr class="${n.tehlike ? "tehlike" : ""}"><td>${n.ad}</td><td>${n.yon}</td>
+       <td>${n.mesafe_m == null ? "–" : sayi(n.mesafe_m, 1) + " m"}</td><td>${n.durum}</td></tr>`).join("");
+    $("nesne_yok").style.display = ns.length ? "none" : "block";
+    $("uyarilar").innerHTML = d.uyarilar.length ? d.uyarilar.map(u =>
+      `<div class="uyari ${u.tehlike ? "tehlike" : ""}"><time>${saatYaz(u.zaman)}</time><span>${u.metin}</span></div>`).join("")
+      : '<div class="bos">Henüz uyarı yok.</div>';
+    if (d.kare_zamani && d.kare_zamani !== sonKare) {
+      sonKare = d.kare_zamani; $("kare").src = "/api/kare?t=" + d.kare_zamani;
+    }
+    $("kare_yas").textContent = d.kare_zamani ? "· " + Math.max(0, Math.round(d.simdi - d.kare_zamani)) + " sn önce" : "· henüz resim yok";
+    const a = d.ayarlar || {};
+    document.querySelectorAll("button[data-tur]").forEach(b => {
+      b.disabled = !d.broker;
+      const secili = (b.dataset.tur === "calisma" && d.calisma === b.dataset.deger) ||
+                     (b.dataset.tur === "mod" && a.mod === b.dataset.deger) ||
+                     (b.dataset.tur === "esik" && Number(a.esik) === Number(b.dataset.deger));
+      b.classList.toggle("secili", secili);
+    });
+    const r = getComputedStyle(document.body);
+    grafik($("g_mesafe"), d.gecmis.map(g => [g[0], g[1]]), r.getPropertyValue("--mavi"), 0);
+    grafik($("g_fps"), d.gecmis.map(g => [g[0], g[2]]), r.getPropertyValue("--yesil"), 0);
+    grafik($("g_cpu"), d.gecmis.map(g => [g[0], g[3]]), r.getPropertyValue("--turuncu"));
+  } catch (e) {
+    rozet($("broker"), false, "Panel sunucusuna ulaşılamıyor");
+  }
+}
+document.querySelectorAll("button[data-tur]").forEach(b => b.addEventListener("click", async () => {
+  const r = await fetch("/api/komut", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ tur: b.dataset.tur, deger: b.dataset.deger }) });
+  $("komut_bilgi").textContent = !r.ok ? "Komut gönderilemedi (MQTT bağlı değil)." :
+    b.dataset.tur === "calisma" ? "Geçiş başladı: " + b.textContent + " · 20-40 saniye sürer, modeller yükleniyor." :
+    "Komut gönderildi: " + b.textContent;
+}));
+function temaUygula(koyu) {
+  document.body.classList.toggle("koyu", koyu);
+  $("tema").textContent = koyu ? "Açık tema" : "Koyu tema";
+  try { localStorage.setItem("tema", koyu ? "koyu" : "acik"); } catch (e) {}
+}
+let kayitliTema = "koyu";
+try { kayitliTema = localStorage.getItem("tema") || "koyu"; } catch (e) {}
+temaUygula(kayitliTema === "koyu");
+$("tema").addEventListener("click", () => { temaUygula(!document.body.classList.contains("koyu")); if (son) yenile(); });
+yenile(); setInterval(yenile, 1000);
+</script>
+</body>
+</html>
