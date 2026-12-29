@@ -1,0 +1,14 @@
+[Unit]
+Description=Gorme asistani kamera yayini
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kaya
+WorkingDirectory=/home/kaya
+ExecStart=/usr/bin/python3 /home/kaya/pi_kamera_sunucu.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
