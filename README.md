@@ -1,4 +1,4 @@
-# YolGözü
+# Görme Asistanı
 
 Görme engelli bireyler için gömülü yapay zekâ destekli, gerçek zamanlı engel uyarı sistemi.
 Kullanıcının göğsüne takılan Raspberry Pi 3 ve Camera Module 3, önündeki engelin türünü, yönünü ve yaklaşık uzaklığını bulur ve kulaklıktan Türkçe sesle bildirir ("Dikkat! önünde insan, çok yakın").
