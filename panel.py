@@ -137,7 +137,7 @@ def laptop_modunu_baslat():
 def api_komut():
     k = request.get_json(force=True)
     izinli = {"mod": "gorme/cmd/mod", "esik": "gorme/cmd/esik", "led": "gorme/cmd/led",
-              "calisma": "gorme/cmd/calisma_modu"}
+              "calisma": "gorme/cmd/calisma_modu", "derinlik": "gorme/cmd/derinlik"}
     if k.get("tur") not in izinli or istemci is None or not durum["broker"]:
         return jsonify({"ok": False}), 400
     istemci.publish(izinli[k["tur"]], str(k.get("deger", "")), qos=1)

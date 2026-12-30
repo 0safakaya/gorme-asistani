@@ -26,6 +26,7 @@ T_UYARI = "gorme/laptop/uyari"            # JSON: söylenen cümle, tehlike mi
 T_KAMERA = "gorme/laptop/kamera"          # "bagli" / "kesildi"
 T_CMD_MOD = "gorme/cmd/mod"               # "normal" / "sadece_tehlike"
 T_CMD_ESIK = "gorme/cmd/esik"             # tehlike mesafesi, metre (1.5 / 2.0 / 2.5)
+T_CMD_DERINLIK = "gorme/cmd/derinlik"     # "acik" / "kapali": tanınmayan engel (derinlik) uyarısı
 T_CMD_CALISMA = "gorme/cmd/calisma_modu"  # "pi" gelirse laptop programı kapanır (yapay zekâ Pi'ye geçer)
 
 ESIK_SECENEKLERI = (1.5, 2.0, 2.5)
@@ -72,7 +73,7 @@ class IoT:
         self.bagli = True
         print(f"[IoT] MQTT broker'a bağlandı ({MQTT_HOST}:{MQTT_PORT})")
         client.publish(T_DURUM, "online", qos=1, retain=True)
-        client.subscribe([(T_CMD_MOD, 1), (T_CMD_ESIK, 1), (T_CMD_CALISMA, 1)])
+        client.subscribe([(T_CMD_MOD, 1), (T_CMD_ESIK, 1), (T_CMD_CALISMA, 1), (T_CMD_DERINLIK, 1)])
         self._ayarlari_yayinla()
         if self._kamera_son is not None:   # kopukken değişen kamera durumu kaybolmasın
             client.publish(T_KAMERA, self._kamera_son, qos=1, retain=True)
@@ -89,7 +90,10 @@ class IoT:
                 print("[IoT] Panelden gömülü moda geçiş: laptop programı kapanıyor.")
                 self.ayarlar["cikis"] = True
             return
-        if msg.topic == T_CMD_MOD and veri in ("normal", "sadece_tehlike"):
+        if msg.topic == T_CMD_DERINLIK and veri in ("acik", "kapali"):
+            self.ayarlar["derinlik"] = veri
+            print("[IoT] Panelden derinlik uyarısı:", veri)
+        elif msg.topic == T_CMD_MOD and veri in ("normal", "sadece_tehlike"):
             self.ayarlar["mod"] = veri
             print("[IoT] Panelden mod:", veri)
         elif msg.topic == T_CMD_ESIK:

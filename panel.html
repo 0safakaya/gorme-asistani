@@ -86,6 +86,9 @@
         <button data-tur="esik" data-deger="1.5">1,5 m</button>
         <button data-tur="esik" data-deger="2.0">2,0 m</button>
         <button data-tur="esik" data-deger="2.5">2,5 m</button></div>
+      <div class="grup">Tanınmayan engel (derinlik, PC modu):
+        <button data-tur="derinlik" data-deger="acik">Açık</button>
+        <button data-tur="derinlik" data-deger="kapali">Kapalı</button></div>
       <div class="grup"><button data-tur="led" data-deger="test">Pi LED testi</button></div>
     </div>
     <div class="alt" id="komut_bilgi">Komutlar MQTT ile laptop programına ve Pi'ye gider.</div>
@@ -161,7 +164,8 @@ async function yenile() {
       b.disabled = !d.broker;
       const secili = (b.dataset.tur === "calisma" && d.calisma === b.dataset.deger) ||
                      (b.dataset.tur === "mod" && a.mod === b.dataset.deger) ||
-                     (b.dataset.tur === "esik" && Number(a.esik) === Number(b.dataset.deger));
+                     (b.dataset.tur === "esik" && Number(a.esik) === Number(b.dataset.deger)) ||
+                     (b.dataset.tur === "derinlik" && a.derinlik === b.dataset.deger);
       b.classList.toggle("secili", secili);
     });
     const r = getComputedStyle(document.body);

@@ -6,6 +6,8 @@ Kullanıcının göğsüne takılan Raspberry Pi 3 ve Camera Module 3, önündek
 Balıkesir Üniversitesi, Bilgisayar Mühendisliği, Gömülü Sistemler dersi final projesi (2026–2027 Güz).
 Takım **ALPAYB**: Safa Kaya, Nisanur Cünnük.
 
+**Demo videosu:** https://youtu.be/ZKg4tqx5rsQ
+
 ## İki çalışma modu
 
 | | PC (laptop) modu | Gömülü mod |

@@ -20,6 +20,10 @@ from ultralytics import YOLO
 
 from tts import VoiceEngine
 from iot import IoT
+try:
+    from derinlik import DerinlikAlgilayici, koridor_kutusu
+except ImportError:            # derinlik.py yoksa sistem derinliksiz çalışır
+    DerinlikAlgilayici = None
 
 # ---------------- CONFIG ----------------
 CAMERA_INDEX = 0
@@ -33,13 +37,15 @@ CONF_THRESHOLD = 0.45
 #   ad: Türkçe ad | acil: "Dikkat!" ile mi uyarılsın | conf: en düşük güven eşiği
 #   alt_kenar_min: kutunun alt kenarı kare yüksekliğinin en az bu oranında olmalı (yere ait nesneler için)
 #   insanda_gizle: kutunun çoğu bir insan kutusunun içindeyse yanlış alarm sayıp at
+#   boy_en_min: kutu en az bu kadar uzun-ince olmalı (boy/en); kapı dikdörtgendir, pencere/tablo/pano genelde değildir.
+#               Kutu üstten ya da alttan kesikse boyu eksik görünür, o zaman bu kontrol yapılmaz.
 CUSTOM_MODELS = [
     ("best.pt", {
         "merdiven": dict(ad="merdiven", acil=True, conf=0.50),
     }),
     ("best_3sinif.pt", {
         "cukur": dict(ad="çukur", acil=True, conf=0.65, alt_kenar_min=0.50, insanda_gizle=True),
-        "kapi": dict(ad="kapı", acil=False, conf=0.50),
+        "kapi": dict(ad="kapı", acil=False, conf=0.60, alt_kenar_min=0.60, boy_en_min=1.4),
         "kaldirim": dict(ad="kaldırım", acil=False, conf=0.50),
     }),
 ]
@@ -67,6 +73,9 @@ SHOW_WINDOW = True
 FULLSCREEN = False             # True yaparsan tam ekran başlar; çalışırken 'f' tuşu aç/kapat
 WINDOW_NAME = "Gorme Asistani"
 SPEAK = True
+DERINLIK_YUKLE = True           # derinlik modeli arka planda yüklensin mi (yüklü olursa panelden açılabilir)
+DERINLIK_VARSAYILAN = "kapali"  # açılışta derinlik uyarısı kapalı; panelden "Açık" ile açılır
+DERINLIK_CUMLE = "Dikkat! önünde engel, çok yakın"
 
 CLASSES = {
     "person": ("insan", 1.70),
@@ -325,9 +334,11 @@ def main():
         raise SystemExit(f"Kamera açılamadı ({CAMERA_SOURCE}). Webcam numarasını ya da Pi adresini kontrol edin.")
     speaker = Speaker()
     # Panelden (MQTT) değiştirilebilen ayarlar
-    ayarlar = {"mod": "normal", "esik": DANGER_DISTANCE_M}
+    ayarlar = {"mod": "normal", "esik": DANGER_DISTANCE_M, "derinlik": DERINLIK_VARSAYILAN}
     iot = IoT(ayarlar)
     iot.kamera(True)            # önceki çalışmadan kalan "kesildi" bilgisini sıfırla
+    # Derinlik modeli arka planda yüklenir; hazır olana kadar (ya da yüklenemezse) sistem derinliksiz çalışır
+    derinlik = DerinlikAlgilayici() if (DERINLIK_YUKLE and DerinlikAlgilayici) else None
     kamera_kayip = False
     fps = 0.0
     son_kare_zamani = time.time()
@@ -449,6 +460,10 @@ def main():
                     # Yere ait nesne (çukur) kadrajın üst yarısında olamaz
                     if y2 < cfg.get("alt_kenar_min", 0.0) * h:
                         continue
+                    # Kapı yere değer ve boyu eninden uzundur; duvardaki pencere, pano, dolap kapağı elenir
+                    kesik_dikey = y1 <= EDGE_MARGIN or y2 >= h - EDGE_MARGIN
+                    if not kesik_dikey and (y2 - y1) < cfg.get("boy_en_min", 0.0) * max(x2 - x1, 1):
+                        continue
                     # Çukur bir insanın içinde olamaz (ör. yüzü çukur sanma)
                     if cfg.get("insanda_gizle") and any(
                             in_person_upper((x1, y1, x2, y2), pb) for pb in person_boxes):
@@ -472,6 +487,31 @@ def main():
             detections.extend(cm["cache"])
 
         detections = dedupe(detections)
+
+        # --- 2b) Derinlik: YOLO'nun tanımadığı engel önümüzde mi? ---
+        derinlik_kutu = None
+        if derinlik is not None and derinlik.hazir and ayarlar.get("derinlik") == "acik":
+            derinlik.gonder(frame)
+            sinir = esik_cikis if "engel" in in_danger else esik     # tehlikedeki gibi histerezis
+            ds = derinlik.sonuc(sinir)
+            derinlik_kutu = koridor_kutusu(w, h)
+            if ds and ds["engel"]:
+                kx1, _, kx2, _ = derinlik_kutu
+                # Önümüzdeki yakın şeyi YOLO zaten tanıyıp söylüyorsa ikinci kez "engel" demeyiz
+                aciklanmis = any(
+                    min(d["box"][2], kx2) - max(d["box"][0], kx1) > 0
+                    and (d["danger"] or (d.get("metre") and d["dist"] < sinir + 0.7))
+                    for d in detections)
+                if not aciklanmis:
+                    if ds["kutu"]:            # engelin kendi sınırı (yoksa koridor)
+                        bx1, by1, bx2, by2 = ds["kutu"]
+                        engel_kutu = (int(bx1 * w), int(by1 * h), int(bx2 * w) - 1, int(by2 * h) - 1)
+                    else:
+                        engel_kutu = derinlik_kutu
+                    detections.append(dict(
+                        dist=ds["en_yakin_m"], name="engel", side="önünde", box=engel_kutu, danger=True,
+                        say=DERINLIK_CUMLE, label=f"engel, {ds['en_yakin_m']:.1f} m", level="çok yakın",
+                        conf=1.0, metre=True))
         detections.sort(key=lambda d: d["dist"])  # en yakın önce
 
         # Performans ölçümü: bir karenin işlenme süresi ve saniyedeki kare sayısı
@@ -536,6 +576,8 @@ def main():
                 cv2.putText(frame, ascii_tr(d["label"]), (x1, max(y1 - 6, 15)),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
             bilgi = f"{fps:.1f} kare/sn | {islem_ms:.0f} ms | esik {esik:.1f} m"
+            if derinlik_kutu:
+                bilgi += f" | derinlik {derinlik.sure_ms:.0f} ms"
             if ayarlar["mod"] == "sadece_tehlike":
                 bilgi += " | yalniz tehlike"
             if not iot.bagli:

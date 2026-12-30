@@ -13,7 +13,8 @@ SIDES = ["solunda", "önünde", "sağında"]
 
 
 def build_phrases(classes, custom_models, quick=False):
-    phrases = ["Sistem hazır", "Kamera bağlantısı kesildi", "Kamera bağlantısı geri geldi"]
+    phrases = ["Sistem hazır", "Kamera bağlantısı kesildi", "Kamera bağlantısı geri geldi",
+               "Dikkat! önünde engel, çok yakın"]       # derinlik modeli (tanınmayan engel)
     # Genel model: 20 sınıf (main.py'deki konuşma kalıplarıyla birebir aynı)
     for tr_name, _ in classes.values():
         for side in SIDES:
