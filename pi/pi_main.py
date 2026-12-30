@@ -50,7 +50,7 @@ CUSTOM_MODELS = [
     ("best.onnx", {"merdiven": dict(ad="merdiven", acil=True, conf=0.50)}),
     ("best_3sinif.onnx", {
         "cukur": dict(ad="çukur", acil=True, conf=0.65, alt_kenar_min=0.50, insanda_gizle=True),
-        "kapi": dict(ad="kapı", acil=False, conf=0.50),
+        "kapi": dict(ad="kapı", acil=False, conf=0.60, alt_kenar_min=0.60, boy_en_min=1.4),
         "kaldirim": dict(ad="kaldırım", acil=False, conf=0.50),
     }),
 ]
@@ -441,6 +441,9 @@ def main():
                     if cfg is None or conf < cfg["conf"] or y2 < cfg.get("alt_kenar_min", 0.0) * h:
                         continue
                     if cfg.get("insanda_gizle") and any(in_person_upper((x1, y1, x2, y2), p) for p in insanlar):
+                        continue
+                    kesik_dikey = y1 <= EDGE_MARGIN or y2 >= h - EDGE_MARGIN     # kapı: uzun-ince olmalı
+                    if not kesik_dikey and (y2 - y1) < cfg.get("boy_en_min", 0.0) * max(x2 - x1, 1):
                         continue
                     yon = direction((x1 + x2) / 2, w)
                     yakin = y2 >= CUSTOM_NEAR_BOTTOM * h or (y2 - y1) >= CUSTOM_NEAR_HEIGHT * h
